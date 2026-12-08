@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X } from "lucide-react";
+import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X, Upload, Image as ImageIcon, File } from "lucide-react";
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -13,6 +13,8 @@ function Dashboard() {
   const [type, setType] = useState("note");
   const [content, setContent] = useState("");
   const [fileUrl, setFileUrl] = useState("");
+  const [file, setFile] = useState(null);
+const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 const [searching, setSearching] = useState(false);
@@ -42,23 +44,47 @@ const [searching, setSearching] = useState(false);
   };
 
   const handleAddMemory = async (e) => {
-    e.preventDefault();
-    if (!title.trim()) return;
+  e.preventDefault();
+  if (!title.trim() && !file) return;
 
-    try {
-      const res = await axios.post(
+  setUploading(true);
+  try {
+    let res;
+    if (type === "file") {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("title", title);
+      formData.append("content", content);
+
+      res = await axios.post(
+        "http://localhost:5000/api/memories/upload",
+        formData,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "multipart/form-data",
+          },
+        }
+      );
+    } else {
+      res = await axios.post(
         "http://localhost:5000/api/memories",
         { title, type, content, fileUrl },
         authHeaders
       );
-      setMemories([res.data, ...memories]);
-      setTitle("");
-      setContent("");
-      setFileUrl("");
-    } catch (err) {
-      console.error("Failed to add memory:", err);
     }
-  };
+
+    setMemories([res.data, ...memories]);
+    setTitle("");
+    setContent("");
+    setFileUrl("");
+    setFile(null);
+  } catch (err) {
+    console.error("Failed to add memory:", err);
+  } finally {
+    setUploading(false);
+  }
+};
 
   const handleDelete = async (id) => {
     try {
@@ -129,13 +155,14 @@ const clearSearch = () => {
             <div>
               <label className="block text-xs text-slate-400 mb-1">Type</label>
               <select
-                value={type}
-                onChange={(e) => setType(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm focus:outline-none focus:border-indigo-500"
-              >
-                <option value="note">Text Note</option>
-                <option value="link">Website / YouTube Link</option>
-              </select>
+             value={type}
+             onChange={(e) => setType(e.target.value)}
+             className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm focus:outline-none focus:border-indigo-500"
+           >
+             <option value="note">Text Note</option>
+             <option value="link">Website / YouTube Link</option>
+             <option value="file">Upload File (Image / PDF / Doc)</option>
+           </select>
             </div>
 
             <div>
@@ -163,6 +190,18 @@ const clearSearch = () => {
               </div>
             )}
 
+            {type === "file" && (
+           <div>
+             <label className="block text-xs text-slate-400 mb-1">Choose File</label>
+             <input
+               type="file"
+               required
+               onChange={(e) => setFile(e.target.files[0])}
+               className="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white hover:file:bg-indigo-500 cursor-pointer"
+             />
+           </div>
+         )}
+
             <div>
               <label className="block text-xs text-slate-400 mb-1">Content / Notes</label>
               <textarea
@@ -175,11 +214,12 @@ const clearSearch = () => {
             </div>
 
             <button
-              type="submit"
-              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-medium transition cursor-pointer"
-            >
-              Save to Vault
-            </button>
+           type="submit"
+           disabled={uploading}
+           className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-lg text-sm font-medium transition cursor-pointer"
+         >
+           {uploading ? "Uploading & Analyzing..." : "Save to Vault"}
+         </button>
           </form>
         </div>
 
@@ -244,16 +284,24 @@ const clearSearch = () => {
                       </span>
                     </div>
 
-                    {memory.fileUrl && (
-                      <a
-                        href={memory.fileUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs text-sky-400 hover:underline block"
-                      >
-                        {memory.fileUrl}
-                      </a>
-                    )}
+                    {memory.fileUrl && memory.type === "image" && (
+                   <img
+                     src={memory.fileUrl}
+                     alt={memory.title}
+                     className="mt-2 max-h-48 rounded-lg border border-slate-800 object-cover"
+                   />
+                 )}
+
+                 {memory.fileUrl && memory.type !== "image" && (
+                   <a
+                     href={memory.fileUrl}
+                     target="_blank"
+                     rel="noreferrer"
+                     className="text-xs text-sky-400 hover:underline block"
+                   >
+                     {memory.type === "pdf" ? "Open PDF Document ↗" : memory.fileUrl}
+                   </a>
+                 )}
 
                     {memory.content && (
                       <p className="text-slate-300 text-sm whitespace-pre-line">

@@ -2,6 +2,8 @@ import express from "express";
 import Memory from "../models/Memory.js";
 import protect from "../middleware/authMiddleware.js";
 import { analyzeMemoryWithAI, searchMemoriesWithAI } from "../utils/aiHelper.js";
+import upload from "../middleware/uploadMiddleware.js";
+import cloudinary from "../config/cloudinary.js";
 
 const router = express.Router();
 
@@ -97,6 +99,61 @@ router.post("/search", protect, async (req, res) => {
     res.json(results);
   } catch (error) {
     res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
+
+
+
+// @route   POST /api/memories/upload
+// @desc    Upload a file (image, PDF, doc, audio) to Cloudinary and save memory
+router.post("/upload", protect, upload.single("file"), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: "No file uploaded" });
+    }
+
+    const { title, content } = req.body;
+    const memoryTitle = title || req.file.originalname;
+
+    // Upload buffer to Cloudinary
+    const uploadResult = await new Promise((resolve, reject) => {
+      const stream = cloudinary.uploader.upload_stream(
+        {
+          folder: "memoryvault",
+          resource_type: "auto", // Supports images, PDFs, audio, raw files
+        },
+        (error, result) => {
+          if (error) reject(error);
+          else resolve(result);
+        }
+      );
+      stream.end(req.file.buffer);
+    });
+
+    // Determine memory type from file mimetype
+    let fileType = "doc";
+    if (req.file.mimetype.startsWith("image/")) fileType = "image";
+    else if (req.file.mimetype === "application/pdf") fileType = "pdf";
+    else if (req.file.mimetype.startsWith("audio/")) fileType = "voice";
+
+    // Auto-categorize and tag with Gemini AI
+    const aiResult = await analyzeMemoryWithAI(memoryTitle, content || "");
+
+    const memory = await Memory.create({
+      user: req.user._id,
+      title: memoryTitle,
+      type: fileType,
+      content: content || "",
+      fileUrl: uploadResult.secure_url,
+      category: aiResult.category,
+      tags: aiResult.tags,
+    });
+
+    res.status(201).json(memory);
+  } catch (error) {
+    console.error("Upload Error:", error);
+    res.status(500).json({ message: "File upload failed", error: error.message });
   }
 });
 
