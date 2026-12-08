@@ -1,6 +1,7 @@
 import express from "express";
 import Memory from "../models/Memory.js";
 import protect from "../middleware/authMiddleware.js";
+import { analyzeMemoryWithAI } from "../utils/aiHelper.js";
 
 const router = express.Router();
 
@@ -18,14 +19,17 @@ router.get("/", protect, async (req, res) => {
 });
 
 // @route   POST /api/memories
-// @desc    Create a new text or link memory
+// @desc    Create a new text or link memory with AI categorization & tags
 router.post("/", protect, async (req, res) => {
   try {
-    const { title, type, content, fileUrl, category, tags } = req.body;
+    const { title, type, content, fileUrl } = req.body;
 
     if (!title) {
       return res.status(400).json({ message: "Title is required" });
     }
+
+    // Let Gemini AI categorize and tag the memory
+    const aiResult = await analyzeMemoryWithAI(title, content);
 
     const memory = await Memory.create({
       user: req.user._id,
@@ -33,8 +37,8 @@ router.post("/", protect, async (req, res) => {
       type: type || "note",
       content: content || "",
       fileUrl: fileUrl || "",
-      category: category || "Personal",
-      tags: tags || [],
+      category: aiResult.category,
+      tags: aiResult.tags,
     });
 
     res.status(201).json(memory);

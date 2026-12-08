@@ -204,6 +204,20 @@ function Dashboard() {
                         {memory.content}
                       </p>
                     )}
+
+
+                    {memory.tags && memory.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-2">
+                        {memory.tags.map((tag, idx) => (
+                          <span
+                            key={idx}
+                            className="text-xs px-2 py-0.5 bg-indigo-500/15 text-indigo-300 border border-indigo-500/20 rounded-md"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <button
