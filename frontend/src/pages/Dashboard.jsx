@@ -1,8 +1,71 @@
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import axios from "axios";
+import { Plus, Trash2, LogOut, FileText, Link as LinkIcon } from "lucide-react";
 
 function Dashboard() {
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const token = localStorage.getItem("token");
+
+  const [memories, setMemories] = useState([]);
+  const [title, setTitle] = useState("");
+  const [type, setType] = useState("note");
+  const [content, setContent] = useState("");
+  const [fileUrl, setFileUrl] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  const authHeaders = {
+    headers: { Authorization: `Bearer ${token}` },
+  };
+
+  // Fetch all memories when the page loads
+  useEffect(() => {
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+    fetchMemories();
+  }, []);
+
+  const fetchMemories = async () => {
+    try {
+      const res = await axios.get("http://localhost:5000/api/memories", authHeaders);
+      setMemories(res.data);
+    } catch (err) {
+      console.error("Failed to fetch memories:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddMemory = async (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+
+    try {
+      const res = await axios.post(
+        "http://localhost:5000/api/memories",
+        { title, type, content, fileUrl },
+        authHeaders
+      );
+      setMemories([res.data, ...memories]);
+      setTitle("");
+      setContent("");
+      setFileUrl("");
+    } catch (err) {
+      console.error("Failed to add memory:", err);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    try {
+      await axios.delete(`http://localhost:5000/api/memories/${id}`, authHeaders);
+      setMemories(memories.filter((m) => m._id !== id));
+    } catch (err) {
+      console.error("Failed to delete memory:", err);
+    }
+  };
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -11,22 +74,150 @@ function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white p-8">
-      <div className="max-w-4xl mx-auto flex items-center justify-between border-b border-slate-800 pb-4">
+    <div className="min-h-screen bg-slate-950 text-white p-6 md:p-10">
+      {/* Top Bar */}
+      <div className="max-w-5xl mx-auto flex items-center justify-between border-b border-slate-800 pb-5">
         <div>
           <h1 className="text-2xl font-bold">MemoryVault AI</h1>
           <p className="text-slate-400 text-sm">Welcome back, {user.name || "User"}</p>
         </div>
         <button
           onClick={handleLogout}
-          className="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm transition cursor-pointer"
+          className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm transition cursor-pointer"
         >
+          <LogOut className="w-4 h-4" />
           Log Out
         </button>
       </div>
 
-      <div className="max-w-4xl mx-auto mt-10 text-center text-slate-400">
-        Your vault is ready! Next, we will add file uploads, notes, and AI search here.
+      <div className="max-w-5xl mx-auto mt-8 grid grid-cols-1 md:grid-cols-3 gap-8">
+        {/* Left: Add New Memory Form */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 h-fit">
+          <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
+            <Plus className="w-5 h-5 text-indigo-400" />
+            Save a Memory
+          </h2>
+
+          <form onSubmit={handleAddMemory} className="space-y-4">
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Type</label>
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm focus:outline-none focus:border-indigo-500"
+              >
+                <option value="note">Text Note</option>
+                <option value="link">Website / YouTube Link</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Title</label>
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g., Java Collections Notes"
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            {type === "link" && (
+              <div>
+                <label className="block text-xs text-slate-400 mb-1">URL</label>
+                <input
+                  type="url"
+                  value={fileUrl}
+                  onChange={(e) => setFileUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Content / Notes</label>
+              <textarea
+                rows="4"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder="Write your note or description here..."
+                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-sm font-medium transition cursor-pointer"
+            >
+              Save to Vault
+            </button>
+          </form>
+        </div>
+
+        {/* Right: Saved Memories List */}
+        <div className="md:col-span-2 space-y-4">
+          <h2 className="text-lg font-semibold">
+            Your Memories ({memories.length})
+          </h2>
+
+          {loading ? (
+            <p className="text-slate-400 text-sm">Loading your vault...</p>
+          ) : memories.length === 0 ? (
+            <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
+              No memories saved yet. Add your first note or link on the left!
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4">
+              {memories.map((memory) => (
+                <div
+                  key={memory._id}
+                  className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex justify-between items-start gap-4"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      {memory.type === "link" ? (
+                        <LinkIcon className="w-4 h-4 text-sky-400" />
+                      ) : (
+                        <FileText className="w-4 h-4 text-indigo-400" />
+                      )}
+                      <h3 className="font-semibold text-base">{memory.title}</h3>
+                      <span className="text-xs px-2 py-0.5 bg-slate-800 text-slate-300 rounded-full">
+                        {memory.category}
+                      </span>
+                    </div>
+
+                    {memory.fileUrl && (
+                      <a
+                        href={memory.fileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-sky-400 hover:underline block"
+                      >
+                        {memory.fileUrl}
+                      </a>
+                    )}
+
+                    {memory.content && (
+                      <p className="text-slate-300 text-sm whitespace-pre-line">
+                        {memory.content}
+                      </p>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={() => handleDelete(memory._id)}
+                    className="text-slate-500 hover:text-red-400 transition cursor-pointer"
+                    title="Delete memory"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
