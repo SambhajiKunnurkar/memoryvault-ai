@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Plus, Trash2, LogOut, FileText, Link as LinkIcon } from "lucide-react";
+import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X } from "lucide-react";
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -14,6 +14,8 @@ function Dashboard() {
   const [content, setContent] = useState("");
   const [fileUrl, setFileUrl] = useState("");
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
+const [searching, setSearching] = useState(false);
 
   const authHeaders = {
     headers: { Authorization: `Bearer ${token}` },
@@ -66,6 +68,31 @@ function Dashboard() {
       console.error("Failed to delete memory:", err);
     }
   };
+  const handleSearch = async (e) => {
+  e.preventDefault();
+  if (!searchQuery.trim()) {
+    fetchMemories();
+    return;
+  }
+  setSearching(true);
+  try {
+    const res = await axios.post(
+      "http://localhost:5000/api/memories/search",
+      { query: searchQuery },
+      authHeaders
+    );
+    setMemories(res.data);
+  } catch (err) {
+    console.error("Search failed:", err);
+  } finally {
+    setSearching(false);
+  }
+};
+
+const clearSearch = () => {
+  setSearchQuery("");
+  fetchMemories();
+};
 
   const handleLogout = () => {
     localStorage.removeItem("token");
@@ -158,6 +185,35 @@ function Dashboard() {
 
         {/* Right: Saved Memories List */}
         <div className="md:col-span-2 space-y-4">
+        {/* AI Search Bar */}
+       <form onSubmit={handleSearch} className="flex gap-2">
+         <div className="relative flex-1">
+           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+           <input
+             type="text"
+             value={searchQuery}
+             onChange={(e) => setSearchQuery(e.target.value)}
+             placeholder='Ask AI: "Show me my Java interview notes..."'
+             className="w-full pl-10 pr-9 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-sm focus:outline-none focus:border-indigo-500"
+           />
+           {searchQuery && (
+             <button
+               type="button"
+               onClick={clearSearch}
+               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+             >
+               <X className="w-4 h-4" />
+             </button>
+           )}
+         </div>
+         <button
+           type="submit"
+           disabled={searching}
+           className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 rounded-xl text-sm font-medium transition cursor-pointer"
+         >
+           {searching ? "Searching..." : "Search"}
+         </button>
+       </form>
           <h2 className="text-lg font-semibold">
             Your Memories ({memories.length})
           </h2>

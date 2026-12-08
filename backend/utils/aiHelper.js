@@ -33,3 +33,41 @@ Content: ${content || "No additional content"}
     return { category: "Personal", tags: [] };
   }
 };
+
+export const searchMemoriesWithAI = async (query, memories) => {
+  try {
+    const simplifiedMemories = memories.map((m) => ({
+      id: m._id.toString(),
+      title: m.title,
+      category: m.category,
+      tags: m.tags,
+      content: m.content?.slice(0, 300) || "",
+      type: m.type,
+    }));
+
+    const prompt = `
+You are a smart search assistant for a personal knowledge vault.
+Given the user's search query and their list of saved memories, return ONLY a valid JSON array of the matching memory "id" strings, ordered from most relevant to least relevant.
+If nothing matches, return [].
+Do not include markdown or backticks.
+
+User Query: "${query}"
+
+Memories:
+${JSON.stringify(simplifiedMemories)}
+`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: prompt,
+    });
+
+    const text = response.text.trim().replace(/```json|```/g, "").trim();
+    const matchedIds = JSON.parse(text);
+
+    return Array.isArray(matchedIds) ? matchedIds : [];
+  } catch (error) {
+    console.error("Gemini Search Error:", error.message);
+    return [];
+  }
+};
