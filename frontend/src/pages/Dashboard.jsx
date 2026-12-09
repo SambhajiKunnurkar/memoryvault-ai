@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X, Upload, Image as ImageIcon, File, Sparkles } from "lucide-react";
-
+import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X, Upload, Image as ImageIcon, File, Sparkles, Mic, Square } from "lucide-react";
 function Dashboard() {
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -19,6 +18,7 @@ const [uploading, setUploading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 const [searching, setSearching] = useState(false);
 const [summarizingId, setSummarizingId] = useState(null);
+const [isRecording, setIsRecording] = useState(false);
 
   const authHeaders = {
     headers: { Authorization: `Bearer ${token}` },
@@ -137,6 +137,51 @@ const handleSummarize = async (id) => {
   }
 };
 
+const handleVoiceRecord = () => {
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      alert("Voice recording is not supported in this browser. Please use Chrome or Edge.");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.continuous = false;
+
+    const initialContent = content;
+
+    recognition.onstart = () => {
+      setIsRecording(true);
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((result) => result[0].transcript)
+        .join(" ")
+        .trim();
+
+      setType("voice");
+      setContent(initialContent ? `${initialContent} ${transcript}` : transcript);
+      if (!title) {
+        setTitle("Voice Note");
+      }
+    };
+
+    recognition.onerror = (event) => {
+      console.error("Speech recognition error:", event.error);
+      setIsRecording(false);
+    };
+
+    recognition.onend = () => {
+      setIsRecording(false);
+    };
+
+    recognition.start();
+  };
+
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -179,6 +224,7 @@ const handleSummarize = async (id) => {
              <option value="note">Text Note</option>
              <option value="link">Website / YouTube Link</option>
              <option value="file">Upload File (Image / PDF / Doc)</option>
+             <option value="voice">Voice Note</option>
            </select>
             </div>
 
@@ -219,17 +265,42 @@ const handleSummarize = async (id) => {
            </div>
          )}
 
-            <div>
-              <label className="block text-xs text-slate-400 mb-1">Content / Notes</label>
-              <textarea
-                rows="4"
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder="Write your note or description here..."
-                className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm focus:outline-none focus:border-indigo-500"
-              />
-            </div>
+         <div>
+           <div className="flex items-center justify-between mb-1">
+             <label className="block text-xs text-slate-400">Content / Notes</label>
+             <button
+               type="button"
+               onClick={handleVoiceRecord}
+               disabled={isRecording}
+               className={`flex items-center gap-1 text-xs px-2.5 py-1 rounded-md transition cursor-pointer ${
+                 isRecording
+                   ? "bg-red-500/20 text-red-400 border border-red-500/30 animate-pulse"
+                   : "bg-slate-800 hover:bg-slate-700 text-slate-300"
+               }`}
+             >
+               {isRecording ? (
+                 <>
+                   <Square className="w-3 h-3 fill-current" />
+                   Listening...
+                 </>
+               ) : (
+                 <>
+                   <Mic className="w-3 h-3 text-indigo-400" />
+                   Record Voice
+                 </>
+               )}
+             </button>
+           </div>
+           <textarea
+             rows="4"
+             value={content}
+             onChange={(e) => setContent(e.target.value)}
+             placeholder="Write your note or click Record Voice..."
+             className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm focus:outline-none focus:border-indigo-500"
+           />
+         </div>
 
+            
             <button
            type="submit"
            disabled={uploading}
