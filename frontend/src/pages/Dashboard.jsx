@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import Analytics from "../components/Analytics";
 import axios from "axios";
 import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X, Upload, Image as ImageIcon, File, Sparkles, Mic, Square } from "lucide-react";
 function Dashboard() {
@@ -204,6 +205,8 @@ const handleVoiceRecord = () => {
           Log Out
         </button>
       </div>
+      {/* Analytics Section */}
+   <Analytics memories={memories} />
 
       <div className="max-w-5xl mx-auto mt-8 grid grid-cols-1 md:grid-cols-3 gap-8">
         {/* Left: Add New Memory Form */}
