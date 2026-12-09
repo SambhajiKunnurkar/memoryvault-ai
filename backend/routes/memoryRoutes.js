@@ -4,6 +4,7 @@ import protect from "../middleware/authMiddleware.js";
 import { analyzeMemoryWithAI, searchMemoriesWithAI } from "../utils/aiHelper.js";
 import upload from "../middleware/uploadMiddleware.js";
 import cloudinary from "../config/cloudinary.js";
+import { extractTextFromImage } from "../utils/ocrHelper.js";
 
 const router = express.Router();
 
@@ -132,19 +133,31 @@ router.post("/upload", protect, upload.single("file"), async (req, res) => {
     });
 
     // Determine memory type from file mimetype
+    // Determine memory type from file mimetype
     let fileType = "doc";
     if (req.file.mimetype.startsWith("image/")) fileType = "image";
     else if (req.file.mimetype === "application/pdf") fileType = "pdf";
     else if (req.file.mimetype.startsWith("audio/")) fileType = "voice";
 
-    // Auto-categorize and tag with Gemini AI
-    const aiResult = await analyzeMemoryWithAI(memoryTitle, content || "");
+    // If it's an image, extract text using Tesseract OCR
+    let finalContent = content || "";
+    if (fileType === "image") {
+      const ocrText = await extractTextFromImage(req.file.buffer);
+      if (ocrText) {
+        finalContent = finalContent
+          ? `${finalContent}\n\n[Extracted Text]:\n${ocrText}`
+          : ocrText;
+      }
+    }
+
+    // Auto-categorize and tag with Gemini AI using title + extracted text
+    const aiResult = await analyzeMemoryWithAI(memoryTitle, finalContent);
 
     const memory = await Memory.create({
       user: req.user._id,
       title: memoryTitle,
       type: fileType,
-      content: content || "",
+      content: finalContent,
       fileUrl: uploadResult.secure_url,
       category: aiResult.category,
       tags: aiResult.tags,
