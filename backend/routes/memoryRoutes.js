@@ -204,5 +204,32 @@ router.post("/:id/summarize", protect, async (req, res) => {
   }
 });
 
+// @route   PATCH /api/memories/:id/toggle
+// @desc    Toggle favorite or bookmark status
+router.patch("/:id/toggle", protect, async (req, res) => {
+  try {
+    const { field } = req.body; // "isFavorite" or "isBookmarked"
+    if (!["isFavorite", "isBookmarked"].includes(field)) {
+      return res.status(400).json({ message: "Invalid field" });
+    }
+
+    const memory = await Memory.findById(req.params.id);
+    if (!memory) {
+      return res.status(404).json({ message: "Memory not found" });
+    }
+
+    if (memory.user.toString() !== req.user._id.toString()) {
+      return res.status(401).json({ message: "Not authorized" });
+    }
+
+    memory[field] = !memory[field];
+    await memory.save();
+
+    res.json(memory);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
+  }
+});
+
 
 export default router;

@@ -2,8 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Analytics from "../components/Analytics";
 import axios from "axios";
-import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X, Upload, Image as ImageIcon, File, Sparkles, Mic, Square } from "lucide-react";
-function Dashboard() {
+import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X, Upload, Image as ImageIcon, File, Sparkles, Mic, Square, Star, Bookmark } from "lucide-react";function Dashboard() {
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const token = localStorage.getItem("token");
@@ -20,6 +19,7 @@ const [uploading, setUploading] = useState(false);
 const [searching, setSearching] = useState(false);
 const [summarizingId, setSummarizingId] = useState(null);
 const [isRecording, setIsRecording] = useState(false);
+const [activeFilter, setActiveFilter] = useState("All");
 
   const authHeaders = {
     headers: { Authorization: `Bearer ${token}` },
@@ -96,6 +96,19 @@ const [isRecording, setIsRecording] = useState(false);
       console.error("Failed to delete memory:", err);
     }
   };
+
+  const handleToggle = async (id, field) => {
+  try {
+    const res = await axios.patch(
+      `http://localhost:5000/api/memories/${id}/toggle`,
+      { field },
+      authHeaders
+    );
+    setMemories(memories.map((m) => (m._id === id ? res.data : m)));
+  } catch (err) {
+    console.error("Failed to toggle:", err);
+  }
+};
   const handleSearch = async (e) => {
   e.preventDefault();
   if (!searchQuery.trim()) {
@@ -188,6 +201,15 @@ const handleVoiceRecord = () => {
     localStorage.removeItem("user");
     navigate("/login");
   };
+
+  const categories = ["All", "Favorites", "Bookmarked", ...new Set(memories.map((m) => m.category || "Personal"))];
+
+const filteredMemories = memories.filter((m) => {
+  if (activeFilter === "All") return true;
+  if (activeFilter === "Favorites") return m.isFavorite;
+  if (activeFilter === "Bookmarked") return m.isBookmarked;
+  return m.category === activeFilter;
+});
 
   return (
     <div className="min-h-screen bg-slate-950 text-white p-6 md:p-10">
@@ -345,19 +367,35 @@ const handleVoiceRecord = () => {
            {searching ? "Searching..." : "Search"}
          </button>
        </form>
+       {/* Filter Pills */}
+       <div className="flex flex-wrap gap-2">
+         {categories.map((cat) => (
+           <button
+             key={cat}
+             onClick={() => setActiveFilter(cat)}
+             className={`px-3 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+               activeFilter === cat
+                 ? "bg-indigo-600 text-white"
+                 : "bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+             }`}
+           >
+             {cat}
+           </button>
+         ))}
+       </div>
           <h2 className="text-lg font-semibold">
-            Your Memories ({memories.length})
+            Your Memories ({filteredMemories.length})
           </h2>
 
           {loading ? (
             <p className="text-slate-400 text-sm">Loading your vault...</p>
-          ) : memories.length === 0 ? (
+          ) : filteredMemories.length === 0 ? (
             <div className="bg-slate-900/50 border border-slate-800 rounded-2xl p-8 text-center text-slate-400 text-sm">
               No memories saved yet. Add your first note or link on the left!
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4">
-              {memories.map((memory) => (
+              {filteredMemories.map((memory) => (
                 <div
                   key={memory._id}
                   className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex justify-between items-start gap-4"
@@ -457,13 +495,36 @@ const handleVoiceRecord = () => {
                  )}
                   </div>
 
-                  <button
-                    onClick={() => handleDelete(memory._id)}
-                    className="text-slate-500 hover:text-red-400 transition cursor-pointer"
-                    title="Delete memory"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                 <button
+                   onClick={() => handleToggle(memory._id, "isFavorite")}
+                   className={`transition cursor-pointer ${
+                     memory.isFavorite ? "text-amber-400" : "text-slate-500 hover:text-amber-400"
+                   }`}
+                   title="Favorite"
+                 >
+                   <Star className={`w-4 h-4 ${memory.isFavorite ? "fill-current" : ""}`} />
+                 </button>
+
+                 <button
+                   onClick={() => handleToggle(memory._id, "isBookmarked")}
+                   className={`transition cursor-pointer ${
+                     memory.isBookmarked ? "text-sky-400" : "text-slate-500 hover:text-sky-400"
+                   }`}
+                   title="Bookmark"
+                 >
+                   <Bookmark className={`w-4 h-4 ${memory.isBookmarked ? "fill-current" : ""}`} />
+                 </button>
+
+                 <button
+                   onClick={() => handleDelete(memory._id)}
+                   className="text-slate-500 hover:text-red-400 transition cursor-pointer"
+                   title="Delete memory"
+                 >
+                   <Trash2 className="w-4 h-4" />
+                 </button>
+               </div>
+                  
                 </div>
               ))}
             </div>
