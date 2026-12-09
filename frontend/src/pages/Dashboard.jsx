@@ -62,7 +62,7 @@ const [activeFilter, setActiveFilter] = useState("All");
       formData.append("content", content);
 
       res = await axios.post(
-        "http://localhost:5000/api/memories/upload",
+        `${API_URL}/api/memories/upload`,
         formData,
         {
           headers: {
@@ -73,7 +73,7 @@ const [activeFilter, setActiveFilter] = useState("All");
       );
     } else {
       res = await axios.post(
-        "http://localhost:5000/api/memories",
+        `${API_URL}/api/memories`,
         { title, type, content, fileUrl },
         authHeaders
       );
@@ -93,7 +93,7 @@ const [activeFilter, setActiveFilter] = useState("All");
 
   const handleDelete = async (id) => {
     try {
-      await axios.delete(`http://localhost:5000/api/memories/${id}`, authHeaders);
+      await axios.delete(`${API_URL}/api/memories/${id}`, authHeaders);
       setMemories(memories.filter((m) => m._id !== id));
     } catch (err) {
       console.error("Failed to delete memory:", err);
@@ -103,7 +103,7 @@ const [activeFilter, setActiveFilter] = useState("All");
   const handleToggle = async (id, field) => {
   try {
     const res = await axios.patch(
-      `http://localhost:5000/api/memories/${id}/toggle`,
+      `${API_URL}/api/memories/${id}/toggle`,
       { field },
       authHeaders
     );
@@ -121,7 +121,7 @@ const [activeFilter, setActiveFilter] = useState("All");
   setSearching(true);
   try {
     const res = await axios.post(
-      "http://localhost:5000/api/memories/search",
+      `${API_URL}/api/memories/search`,
       { query: searchQuery },
       authHeaders
     );
@@ -142,7 +142,7 @@ const handleSummarize = async (id) => {
   setSummarizingId(id);
   try {
     const res = await axios.post(
-      `http://localhost:5000/api/memories/${id}/summarize`,
+      `${API_URL}/api/memories/${id}/summarize`,
       {},
       authHeaders
     );
