@@ -71,3 +71,35 @@ ${JSON.stringify(simplifiedMemories)}
     return [];
   }
 };
+
+
+export const summarizeMemoryWithAI = async (title, content) => {
+  try {
+    const prompt = `
+Analyze the following memory and return ONLY a valid JSON object (no markdown, no backticks) with:
+- "summary": A concise 2-3 sentence summary.
+- "keyPoints": An array of 3 to 5 short key takeaways.
+- "actionItems": An array of 1 to 3 actionable next steps (or an empty array if none apply).
+
+Title: ${title}
+Content: ${content || "No additional content"}
+`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash-lite",
+      contents: prompt,
+    });
+
+    const text = response.text.trim().replace(/```json|```/g, "").trim();
+    const parsed = JSON.parse(text);
+
+    return {
+      summary: parsed.summary || "",
+      keyPoints: Array.isArray(parsed.keyPoints) ? parsed.keyPoints : [],
+      actionItems: Array.isArray(parsed.actionItems) ? parsed.actionItems : [],
+    };
+  } catch (error) {
+    console.error("Gemini Summary Error:", error.message);
+    return { summary: "", keyPoints: [], actionItems: [] };
+  }
+};

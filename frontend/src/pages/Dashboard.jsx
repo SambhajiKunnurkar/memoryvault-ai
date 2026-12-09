@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
-import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X, Upload, Image as ImageIcon, File } from "lucide-react";
+import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X, Upload, Image as ImageIcon, File, Sparkles } from "lucide-react";
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -18,6 +18,7 @@ const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 const [searching, setSearching] = useState(false);
+const [summarizingId, setSummarizingId] = useState(null);
 
   const authHeaders = {
     headers: { Authorization: `Bearer ${token}` },
@@ -118,6 +119,22 @@ const [searching, setSearching] = useState(false);
 const clearSearch = () => {
   setSearchQuery("");
   fetchMemories();
+};
+
+const handleSummarize = async (id) => {
+  setSummarizingId(id);
+  try {
+    const res = await axios.post(
+      `http://localhost:5000/api/memories/${id}/summarize`,
+      {},
+      authHeaders
+    );
+    setMemories(memories.map((m) => (m._id === id ? res.data : m)));
+  } catch (err) {
+    console.error("Failed to summarize:", err);
+  } finally {
+    setSummarizingId(null);
+  }
 };
 
   const handleLogout = () => {
@@ -322,6 +339,48 @@ const clearSearch = () => {
                         ))}
                       </div>
                     )}
+
+                    {/* AI Summary Section */}
+                 {memory.summary ? (
+                   <div className="mt-3 p-3.5 bg-slate-950/70 border border-indigo-500/20 rounded-xl space-y-2 text-xs">
+                     <p className="text-indigo-300 font-semibold flex items-center gap-1.5">
+                       <Sparkles className="w-3.5 h-3.5" />
+                       AI Summary
+                     </p>
+                     <p className="text-slate-300 leading-relaxed">{memory.summary}</p>
+
+                     {memory.keyPoints?.length > 0 && (
+                       <div>
+                         <p className="text-slate-400 font-medium mb-1">Key Points:</p>
+                         <ul className="list-disc list-inside text-slate-300 space-y-0.5">
+                           {memory.keyPoints.map((pt, i) => (
+                             <li key={i}>{pt}</li>
+                           ))}
+                         </ul>
+                       </div>
+                     )}
+
+                     {memory.actionItems?.length > 0 && (
+                       <div>
+                         <p className="text-slate-400 font-medium mb-1">Action Items:</p>
+                         <ul className="list-disc list-inside text-emerald-300 space-y-0.5">
+                           {memory.actionItems.map((item, i) => (
+                             <li key={i}>{item}</li>
+                           ))}
+                         </ul>
+                       </div>
+                     )}
+                   </div>
+                 ) : (
+                   <button
+                     onClick={() => handleSummarize(memory._id)}
+                     disabled={summarizingId === memory._id}
+                     className="mt-2 inline-flex items-center gap-1.5 text-xs px-3 py-1.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/20 rounded-lg transition cursor-pointer disabled:opacity-50"
+                   >
+                     <Sparkles className="w-3.5 h-3.5" />
+                     {summarizingId === memory._id ? "Summarizing..." : "Summarize with AI"}
+                   </button>
+                 )}
                   </div>
 
                   <button

@@ -1,7 +1,11 @@
 import express from "express";
 import Memory from "../models/Memory.js";
 import protect from "../middleware/authMiddleware.js";
-import { analyzeMemoryWithAI, searchMemoriesWithAI } from "../utils/aiHelper.js";
+import {
+  analyzeMemoryWithAI,
+  searchMemoriesWithAI,
+  summarizeMemoryWithAI,
+} from "../utils/aiHelper.js";
 import upload from "../middleware/uploadMiddleware.js";
 import cloudinary from "../config/cloudinary.js";
 import { extractTextFromImage } from "../utils/ocrHelper.js";
@@ -167,6 +171,36 @@ router.post("/upload", protect, upload.single("file"), async (req, res) => {
   } catch (error) {
     console.error("Upload Error:", error);
     res.status(500).json({ message: "File upload failed", error: error.message });
+  }
+});
+
+// @route   POST /api/memories/:id/summarize
+// @desc    Generate AI summary, key points, and action items for a memory
+router.post("/:id/summarize", protect, async (req, res) => {
+  try {
+    const memory = await Memory.findById(req.params.id);
+
+    if (!memory) {
+      return res.status(404).json({ message: "Memory not found" });
+    }
+
+    if (memory.user.toString() !== req.user._id.toString()) {
+      return res.status(401).json({ message: "Not authorized" });
+    }
+
+    const aiSummary = await summarizeMemoryWithAI(
+      memory.title,
+      memory.content
+    );
+
+    memory.summary = aiSummary.summary;
+    memory.keyPoints = aiSummary.keyPoints;
+    memory.actionItems = aiSummary.actionItems;
+    await memory.save();
+
+    res.json(memory);
+  } catch (error) {
+    res.status(500).json({ message: "Server error", error: error.message });
   }
 });
 
