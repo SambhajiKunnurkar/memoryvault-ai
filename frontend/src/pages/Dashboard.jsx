@@ -2,7 +2,9 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Analytics from "../components/Analytics";
 import axios from "axios";
-import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X, Upload, Image as ImageIcon, File, Sparkles, Mic, Square, Star, Bookmark } from "lucide-react";function Dashboard() {
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+import { Plus, Trash2, LogOut, FileText, Link as LinkIcon, Search, X, Upload, Image as ImageIcon, File, Sparkles, Mic, Square, Star, Bookmark } from "lucide-react";
+function Dashboard() {
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const token = localStorage.getItem("token");
@@ -36,7 +38,8 @@ const [activeFilter, setActiveFilter] = useState("All");
 
   const fetchMemories = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/api/memories", authHeaders);
+    
+      const res = await axios.get(`${API_URL}/api/memories`, authHeaders);
       setMemories(res.data);
     } catch (err) {
       console.error("Failed to fetch memories:", err);
